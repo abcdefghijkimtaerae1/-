@@ -1,0 +1,313 @@
+
+import random
+import time
+
+# =================================
+# 午前3時の廃病院
+# =================================
+
+rooms = {
+    "入口": {
+        "description": "病院の入口。外への扉は固く閉ざされている。",
+        "exits": ["廊下"],
+        "items": []
+    },
+    "廊下": {
+        "description": "長い廊下。蛍光灯がチカチカと点滅している。",
+        "exits": ["入口", "病室", "ナース室", "地下階段"],
+        "items": ["メモ"]
+    },
+    "病室": {
+        "description": "ベッドが並ぶ病室。壁に血のような跡がある。",
+        "exits": ["廊下"],
+        "items": ["小さな鍵"]
+    },
+    "ナース室": {
+        "description": "机の上に古いカルテが散乱している。",
+        "exits": ["廊下"],
+        "items": ["地下室の鍵", "電池"]
+    },
+    "地下階段": {
+        "description": "地下へ続く階段。下から何かの音が聞こえる。",
+        "exits": ["廊下", "地下室"],
+        "items": []
+    },
+    "地下室": {
+        "description": "冷たい地下室。奥に大きな扉がある。",
+        "exits": ["地下階段", "実験室"],
+        "items": ["金属片"]
+    },
+    "実験室": {
+        "description": "人体実験が行われていた部屋らしい。",
+        "exits": ["地下室"],
+        "items": ["出口の鍵"]
+    }
+}
+
+inventory = []
+current_room = "入口"
+sanity = 100
+battery = 50
+monster_distance = 5
+monster_alive = True
+has_read_code = False
+game_over = False
+
+def slow_print(text):
+    for c in text:
+        print(c, end="", flush=True)
+        time.sleep(0.015)
+    print()
+
+def status():
+    print("\n========================")
+    print("場所:", current_room)
+    print("正気度:", sanity)
+    print("電池:", battery)
+    print("持ち物:", inventory)
+    print("========================")
+
+def inspect():
+    room = rooms[current_room]
+
+    print("\n【部屋の様子】")
+    slow_print(room["description"])
+
+    if room["items"]:
+        print("落ちているもの:", room["items"])
+    else:
+        print("特に何も見つからない。")
+
+def take_item():
+    room = rooms[current_room]
+
+    if not room["items"]:
+        print("何も落ちていない。")
+        return
+
+    print("拾えるもの:", room["items"])
+    item = input("何を拾う？ > ")
+
+    if item in room["items"]:
+        inventory.append(item)
+        room["items"].remove(item)
+        print(item, "を入手した！")
+    else:
+        print("それは見つからない。")
+
+def move():
+    global current_room, monster_distance
+
+    exits = rooms[current_room]["exits"]
+
+    print("\n移動できる場所:")
+    for i, room in enumerate(exits):
+        print(i+1, ".", room)
+
+    try:
+        choice = int(input("> "))
+        if 1 <= choice <= len(exits):
+            destination = exits[choice-1]
+
+            if destination == "地下室":
+                if "地下室の鍵" not in inventory:
+                    print("鍵がかかっている！")
+                    return
+
+            current_room = destination
+            monster_distance -= 1
+
+            slow_print("\nあなたは" + destination + "へ移動した。")
+
+        else:
+            print("その場所には行けない。")
+
+    except ValueError:
+        print("数字を入力して！")
+
+def read_note():
+    global has_read_code
+
+    if "メモ" in inventory:
+        slow_print("""
+メモにはこう書かれている。
+
+「実験室の扉の暗証番号は
+病院が建てられた年の下2桁。
+
+1987年...」
+
+""")
+        has_read_code = True
+    else:
+        print("メモを持っていない。")
+
+def use_item():
+    global battery, sanity, game_over
+
+    print("\n使用できるアイテム:")
+    for item in inventory:
+        print("-", item)
+
+    item = input("使用するアイテム > ")
+
+    if item == "電池" and item in inventory:
+        battery = min(100, battery + 50)
+        inventory.remove("電池")
+        print("懐中電灯の電池を交換した！")
+
+    elif item == "小さな鍵" and item in inventory:
+        if current_room == "ナース室":
+            print("引き出しが開いた！")
+            print("中には古い写真が入っていた...")
+            sanity -= 10
+        else:
+            print("ここでは使えない。")
+
+    elif item == "出口の鍵" and item in inventory:
+        if current_room == "入口":
+            slow_print("外への扉が開いた！！")
+            print("\n🎉 TRUE END：脱出成功！")
+            game_over = True
+        else:
+            print("出口の近くで使う必要がある。")
+
+    else:
+        print("使えないアイテムだ。")
+
+def monster_event():
+    global monster_distance, sanity, game_over
+
+    if not monster_alive:
+        return
+
+    if random.random() < 0.3:
+        slow_print("\n👁️ 遠くから足音が聞こえる...")
+        monster_distance -= 1
+
+    if monster_distance <= 0:
+        slow_print("""
+！！！！！！！！！！！
+背後に何かが立っている。
+怪物があなたを見つけた！
+！！！！！！！！！！！
+""")
+
+        print("1. 走って逃げる")
+        print("2. 隠れる")
+        print("3. じっとする")
+
+        choice = input("> ")
+
+        if choice == "1":
+            if random.random() < 0.6:
+                print("何とか逃げ切った！")
+                monster_distance = 4
+            else:
+                print("怪物に捕まった...")
+                game_over = True
+
+        elif choice == "2":
+            if random.random() < 0.7:
+                print("怪物は通り過ぎていった。")
+                monster_distance = 5
+            else:
+                print("隠れ場所を見つけられた！")
+                game_over = True
+
+        else:
+            print("怪物に襲われた...")
+            game_over = True
+
+def main():
+    global sanity, battery, game_over
+
+    slow_print("""
+====================================
+        午前3時の廃病院
+====================================
+
+午前3時。
+
+目を覚ますと、そこは廃病院だった。
+
+出口は閉ざされている。
+廊下の奥から何かが歩く音がする。
+
+あなたは脱出できるだろうか...
+""")
+
+    while not game_over:
+
+        status()
+
+        print("""
+1. 部屋を調べる
+2. アイテムを拾う
+3. 移動する
+4. メモを読む
+5. アイテムを使う
+6. 待機する
+7. 暗証番号を入力する
+""")
+
+        choice = input("行動 > ")
+
+        if choice == "1":
+            inspect()
+
+        elif choice == "2":
+            take_item()
+
+        elif choice == "3":
+            move()
+
+        elif choice == "4":
+            read_note()
+
+        elif choice == "5":
+            use_item()
+
+        elif choice == "6":
+            print("物音を立てないように待った。")
+
+        elif choice == "7":
+            if current_room == "実験室" and has_read_code:
+                code = input("暗証番号 > ")
+
+                if code == "87":
+                    print("実験室のロックが解除された！")
+                    rooms["実験室"]["items"].append("出口の鍵")
+                else:
+                    print("違う！何かが近づいてくる...")
+                    monster_distance -= 2
+            else:
+                print("番号を入力する場所がない。")
+
+        else:
+            print("無効な行動。")
+
+        if not game_over:
+            sanity -= random.randint(0, 2)
+            battery -= 1
+
+            if sanity <= 0:
+                print("\n正気を失ってしまった...")
+                game_over = True
+
+            elif battery <= 0:
+                print("\n懐中電灯が消えた...")
+                print("暗闇の中から何かが近づいてくる...")
+                monster_distance -= 2
+
+            if not game_over:
+                monster_event()
+
+    if sanity <= 0:
+        print("\n💀 BAD END：狂気")
+    elif "出口の鍵" in inventory:
+        print("\nゲーム終了。")
+    elif game_over:
+        print("\n💀 BAD END：怪物に捕まった")
+
+main()
