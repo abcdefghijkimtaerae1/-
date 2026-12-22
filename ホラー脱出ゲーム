@@ -1,38 +1,44 @@
 
-# 👻 午前3時の廃病院
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>午前3時の廃病院</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="game">
+  <h1>午前3時の廃病院</h1>
+  <p class="subtitle">この病院から、脱出せよ。</p>
 
-Pythonで制作したホラー脱出ゲームです。
+  <div id="scene">
+    <h2 id="room">病院の入口</h2>
+    <p id="description">午前3時。あなたは廃病院で目を覚ました。</p>
+  </div>
 
-## ゲーム概要
+  <div class="stats">
+    <span>体力：<b id="hp">100</b></span>
+    <span>電池：<b id="battery">50</b></span>
+    <span>怪物：<b id="danger">遠くにいる</b></span>
+  </div>
 
-午前3時、謎の廃病院で目を覚ました主人公。
-病院内を探索し、アイテムを集め、暗号を解いて脱出を目指します。
+  <div id="inventory">持ち物：なし</div>
+  <div id="messages">不気味な静けさが漂っている...</div>
 
-## ゲームの特徴
+  <div class="buttons">
+    <button onclick="inspect()">部屋を調べる</button>
+    <button onclick="take()">アイテムを拾う</button>
+    <button onclick="move()">移動する</button>
+    <button onclick="useItem()">アイテムを使う</button>
+    <button onclick="readNote()">メモを読む</button>
+    <button onclick="puzzle()">暗証番号</button>
+  </div>
 
-- 廃病院の探索
-- アイテム収集
-- 暗号解読
-- 怪物との遭遇
-- ランダムイベント
-- 脱出を目指すホラーゲーム
+  <button class="restart" onclick="location.reload()">最初からやり直す</button>
+</main>
+<script src="script.js"></script>
+</body>
+</html>
 
-## 必要環境
-
-- Python 3.10以上
-- 追加ライブラリ不要
-
-## 起動方法
-
-```bash
-python main.py
-```
-
-## 操作方法
-
-数字を入力して行動を選択します。
-
-## 制作者
-
-個人制作
 
