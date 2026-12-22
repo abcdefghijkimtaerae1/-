@@ -1,0 +1,487 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>午前3時の廃病院</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  background: #080808;
+  color: white;
+  font-family: sans-serif;
+  padding: 15px;
+  margin: 0;
+}
+
+.game {
+  max-width: 700px;
+  margin: 25px auto;
+  background: #151515;
+  border: 1px solid #722;
+  padding: 20px;
+  box-shadow: 0 0 30px #6005;
+}
+
+h1 {
+  text-align: center;
+  color: #d22;
+  text-shadow: 0 0 15px red;
+}
+
+#scene {
+  background: #222;
+  padding: 20px;
+  margin: 20px 0;
+  border-left: 4px solid red;
+  min-height: 130px;
+}
+
+#room { color: #e55; }
+
+.stats {
+  display: flex;
+  justify-content: space-around;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: #292929;
+  padding: 15px;
+}
+
+#inventory, #message {
+  background: #202020;
+  padding: 15px;
+  margin-top: 12px;
+  border: 1px solid #444;
+}
+
+#message {
+  color: #f99;
+  min-height: 60px;
+  line-height: 1.6;
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+button {
+  padding: 15px;
+  background: #481414;
+  border: 1px solid #a44;
+  color: white;
+  cursor: pointer;
+  font-size: 15px;
+}
+
+button:hover { background: #922; }
+
+button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.restart {
+  width: 100%;
+  margin-top: 15px;
+  background: #333;
+}
+
+@media(max-width:450px) {
+  .buttons { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+
+<body>
+<div class="game">
+
+<h1>👻 午前3時の廃病院</h1>
+<p style="text-align:center;color:#888">
+この病院から脱出せよ...
+</p>
+
+<div id="scene">
+<h2 id="room">病院の入口</h2>
+<p id="description">午前3時。あなたは廃病院で目を覚ました。</p>
+</div>
+
+<div class="stats">
+<span>❤️ HP：<b id="hp">100</b></span>
+<span>🔋 電池：<b id="battery">50</b></span>
+<span>👁️ 危険度：<b id="danger">低</b></span>
+</div>
+
+<div id="inventory">🎒 持ち物：なし</div>
+<div id="message">不気味な静けさが漂っている...</div>
+
+<div class="buttons">
+<button onclick="inspect()">🔍 調べる</button>
+<button onclick="take()">📦 拾う</button>
+<button onclick="move()">🚪 移動</button>
+<button onclick="useItem()">🔑 アイテム</button>
+<button onclick="readNote()">📖 メモ</button>
+<button onclick="puzzle()">🔐 暗証番号</button>
+<button onclick="hide()">🫣 隠れる</button>
+<button onclick="waitTurn()">⏳ 待機</button>
+</div>
+
+<button class="restart" onclick="location.reload()">最初から</button>
+
+</div>
+
+<!-- Pythonコード -->
+<script type="text/plain" id="python">
+
+import json
+import random
+
+template = {
+    "入口": {
+        "desc": "出口の扉は閉ざされている。",
+        "exits": ["廊下"],
+        "items": []
+    },
+    "廊下": {
+        "desc": "蛍光灯が点滅する長い廊下。",
+        "exits": ["入口", "病室", "ナース室", "地下階段"],
+        "items": ["メモ"]
+    },
+    "病室": {
+        "desc": "誰もいないはずの病室から物音がする。",
+        "exits": ["廊下"],
+        "items": ["小さな鍵"]
+    },
+    "ナース室": {
+        "desc": "古いカルテが散乱している。",
+        "exits": ["廊下"],
+        "items": ["地下室の鍵", "電池"]
+    },
+    "地下階段": {
+        "desc": "地下から何かの足音が聞こえる。",
+        "exits": ["廊下", "地下室"],
+        "items": []
+    },
+    "地下室": {
+        "desc": "冷たい地下室。奥に実験室がある。",
+        "exits": ["地下階段", "実験室"],
+        "items": ["金属片"]
+    },
+    "実験室": {
+        "desc": "人体実験が行われていた部屋。",
+        "exits": ["地下室"],
+        "items": []
+    }
+}
+
+def reset():
+    global rooms, room, inventory, hp, battery
+    global threat, code_found, game_over, ending
+
+    rooms = {
+        k: {
+            "desc": v["desc"],
+            "exits": list(v["exits"]),
+            "items": list(v["items"])
+        } for k, v in template.items()
+    }
+
+    room = "入口"
+    inventory = []
+    hp = 100
+    battery = 50
+    threat = 0
+    code_found = False
+    game_over = False
+    ending = ""
+
+def result(msg):
+    return json.dumps({
+        "room": room,
+        "description": rooms[room]["desc"],
+        "inventory": inventory,
+        "items": rooms[room]["items"],
+        "exits": rooms[room]["exits"],
+        "hp": hp,
+        "battery": battery,
+        "threat": threat,
+        "message": msg,
+        "game_over": game_over,
+        "ending": ending
+    }, ensure_ascii=False)
+
+def finish(msg):
+    global game_over, ending
+    game_over = True
+    ending = msg
+
+def turn():
+    global hp, battery, threat
+
+    hp -= random.randint(0, 2)
+    battery = max(0, battery - 1)
+
+    if random.random() < 0.3:
+        threat += 1
+
+    if hp <= 0:
+        finish("BAD END：正気を失った。")
+
+    elif threat >= 6:
+        finish("BAD END：怪物に捕まった。")
+
+def action(kind, arg=""):
+
+    global room, battery, threat
+    global inventory, code_found
+
+    if kind == "reset":
+        reset()
+        return result("午前3時。廃病院から脱出しよう。")
+
+    if game_over:
+        return result("ゲームは終了しています。")
+
+    if kind == "inspect":
+        items = rooms[room]["items"]
+        msg = rooms[room]["desc"]
+
+        if items:
+            msg += " 発見：" + "、".join(items)
+
+        return result(msg)
+
+    if kind == "take":
+        if arg not in rooms[room]["items"]:
+            return result("そのアイテムはない。")
+
+        rooms[room]["items"].remove(arg)
+        inventory.append(arg)
+
+        return result(arg + "を入手した！")
+
+    if kind == "move":
+
+        if arg not in rooms[room]["exits"]:
+            return result("そこには行けない。")
+
+        if arg == "地下室" and "地下室の鍵" not in inventory:
+            return result("鍵がかかっている！")
+
+        room = arg
+        turn()
+
+        return result(arg + "へ移動した...")
+
+    if kind == "note":
+
+        if "メモ" not in inventory:
+            return result("メモを持っていない。")
+
+        code_found = True
+
+        return result("メモ：実験室の番号は1987年の下2桁。つまり87。")
+
+    if kind == "puzzle":
+
+        if room != "実験室" or not code_found:
+            return result("実験室でメモを読んでから入力しよう。")
+
+        if arg == "87":
+            inventory.append("出口の鍵")
+            return result("ロック解除！出口の鍵を手に入れた！")
+
+        threat += 1
+        turn()
+
+        return result("暗証番号が違う！足音が近づいている！")
+
+    if kind == "use":
+
+        if arg not in inventory:
+            return result("持っていない。")
+
+        if arg == "電池":
+            battery = min(100, battery + 40)
+            inventory.remove(arg)
+            return result("電池を交換した！")
+
+        if arg == "出口の鍵":
+
+            if room == "入口":
+                finish("TRUE END：脱出成功！！")
+                return result("扉が開いた！あなたは脱出した！")
+
+            return result("入口に戻って使おう。")
+
+        return result("ここでは使えない。")
+
+    if kind == "hide":
+
+        if threat <= 1:
+            return result("物陰に隠れた。")
+
+        if random.random() < 0.7:
+            threat = max(0, threat - 3)
+            turn()
+            return result("怪物は通り過ぎた...")
+
+        finish("BAD END：隠れ場所を見つけられた。")
+        return result("怪物に発見された！")
+
+    if kind == "wait":
+        turn()
+        return result("息を潜めて待った...")
+
+    return result("操作できない。")
+
+reset()
+
+</script>
+
+<!-- Python実行環境 -->
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+
+<!-- JavaScript -->
+<script>
+
+let py = null;
+let busy = false;
+
+async function start() {
+    try {
+        py = await loadPyodide();
+
+        await py.runPythonAsync(
+            document.getElementById("python").textContent
+        );
+
+        update(await call("inspect"));
+
+        msg("午前3時。廃病院から脱出しよう。");
+
+    } catch(e) {
+        msg("読み込みエラー：" + e.message);
+    }
+}
+
+async function call(type, arg="") {
+    const code = `action(${JSON.stringify(type)},${JSON.stringify(arg)})`;
+    const result = await py.runPythonAsync(code);
+    return JSON.parse(result);
+}
+
+function msg(text) {
+    document.getElementById("message").textContent = text;
+}
+
+function update(d) {
+    document.getElementById("room").textContent = d.room;
+    document.getElementById("description").textContent = d.description;
+    document.getElementById("hp").textContent = d.hp;
+    document.getElementById("battery").textContent = d.battery;
+
+    document.getElementById("danger").textContent =
+        d.threat >= 4 ? "危険！" :
+        d.threat >= 2 ? "接近中" : "低";
+
+    document.getElementById("inventory").textContent =
+        "🎒 持ち物：" + (d.inventory.join("、") || "なし");
+
+    msg(d.message);
+
+    if (d.game_over) {
+        document.getElementById("description").textContent = d.ending;
+
+        document.querySelectorAll(".buttons button")
+            .forEach(b => b.disabled = true);
+    }
+}
+
+async function run(type, arg="") {
+    if (!py || busy) return;
+
+    busy = true;
+
+    try {
+        update(await call(type, arg));
+    } catch(e) {
+        msg("エラー：" + e.message);
+    } finally {
+        busy = false;
+    }
+}
+
+function inspect() {
+    run("inspect");
+}
+
+function take() {
+    if (!py) return;
+
+    call("inspect").then(d => {
+        if (!d.items.length) {
+            msg("拾えるものがない。");
+            return;
+        }
+
+        const item = prompt("拾うアイテム：\n" + d.items.join("\n"));
+
+        if (item !== null) run("take", item);
+    });
+}
+
+function move() {
+    if (!py) return;
+
+    call("inspect").then(d => {
+        const destination = prompt("移動先：\n" + d.exits.join("\n"));
+
+        if (destination !== null) run("move", destination);
+    });
+}
+
+function useItem() {
+    if (!py) return;
+
+    call("inspect").then(d => {
+        if (!d.inventory.length) {
+            msg("アイテムを持っていない。");
+            return;
+        }
+
+        const item = prompt("使用するアイテム：\n" + d.inventory.join("\n"));
+
+        if (item !== null) run("use", item);
+    });
+}
+
+function readNote() {
+    run("note");
+}
+
+function puzzle() {
+    const code = prompt("暗証番号を入力：");
+
+    if (code !== null) run("puzzle", code);
+}
+
+function hide() {
+    run("hide");
+}
+
+function waitTurn() {
+    run("wait");
+}
+
+start();
+
+</script>
+</body>
+</html>
