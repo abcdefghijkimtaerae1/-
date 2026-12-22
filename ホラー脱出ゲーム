@@ -1,283 +1,38 @@
 
-import random
-import time
+# 👻 午前3時の廃病院
 
-TITLE = "午前3時の廃病院"
+Pythonで制作したホラー脱出ゲームです。
 
-rooms = {
-    "入口": {
-        "description": "外への扉は固く閉ざされている。",
-        "exits": ["廊下"],
-        "items": []
-    },
-    "廊下": {
-        "description": "蛍光灯が点滅する不気味な廊下。",
-        "exits": ["入口", "病室", "ナース室", "地下階段"],
-        "items": ["メモ"]
-    },
-    "病室": {
-        "description": "ベッドが並ぶ。誰かの視線を感じる。",
-        "exits": ["廊下"],
-        "items": ["小さな鍵"]
-    },
-    "ナース室": {
-        "description": "古いカルテが散乱している。",
-        "exits": ["廊下"],
-        "items": ["地下室の鍵", "電池"]
-    },
-    "地下階段": {
-        "description": "地下から不気味な音が聞こえる。",
-        "exits": ["廊下", "地下室"],
-        "items": []
-    },
-    "地下室": {
-        "description": "冷たい地下室。奥に実験室がある。",
-        "exits": ["地下階段", "実験室"],
-        "items": ["金属片"]
-    },
-    "実験室": {
-        "description": "人体実験が行われていたらしい。",
-        "exits": ["地下室"],
-        "items": []
-    }
-}
+## ゲーム概要
 
-inventory = []
-room = "入口"
-hp = 100
-battery = 50
-monster = 5
-game_over = False
-code_found = False
+午前3時、謎の廃病院で目を覚ました主人公。
+病院内を探索し、アイテムを集め、暗号を解いて脱出を目指します。
 
+## ゲームの特徴
 
-def pause():
-    time.sleep(0.3)
+- 廃病院の探索
+- アイテム収集
+- 暗号解読
+- 怪物との遭遇
+- ランダムイベント
+- 脱出を目指すホラーゲーム
 
+## 必要環境
 
-def status():
-    print("\n" + "=" * 35)
-    print(f"場所：{room}")
-    print(f"体力：{hp}")
-    print(f"電池：{battery}")
-    print(f"持ち物：{inventory}")
-    print("=" * 35)
+- Python 3.10以上
+- 追加ライブラリ不要
 
+## 起動方法
 
-def inspect():
-    print("\n" + rooms[room]["description"])
-    items = rooms[room]["items"]
+```bash
+python main.py
+```
 
-    if items:
-        print("発見したアイテム:", items)
-    else:
-        print("目立ったものはない。")
+## 操作方法
 
+数字を入力して行動を選択します。
 
-def take():
-    items = rooms[room]["items"]
+## 制作者
 
-    if not items:
-        print("拾えるものがない。")
-        return
-
-    print("拾えるもの:", items)
-    item = input("アイテム名 > ")
-
-    if item in items:
-        inventory.append(item)
-        items.remove(item)
-        print(item, "を入手した！")
-    else:
-        print("それは見つからない。")
-
-
-def move():
-    global room, monster
-
-    exits = rooms[room]["exits"]
-
-    print("\n移動先:")
-    for i, name in enumerate(exits, 1):
-        print(f"{i}. {name}")
-
-    try:
-        choice = int(input("> "))
-        if not 1 <= choice <= len(exits):
-            print("その場所には行けない。")
-            return
-
-        destination = exits[choice - 1]
-
-        if destination == "地下室":
-            if "地下室の鍵" not in inventory:
-                print("鍵がかかっている！")
-                return
-
-        room = destination
-        monster -= 1
-        print(f"{room}へ移動した。")
-
-    except ValueError:
-        print("数字を入力してください。")
-
-
-def use_item():
-    global battery, game_over
-
-    if not inventory:
-        print("アイテムを持っていない。")
-        return
-
-    print("所持品:", inventory)
-    item = input("使うアイテム > ")
-
-    if item == "電池" and item in inventory:
-        battery = min(100, battery + 50)
-        inventory.remove(item)
-        print("懐中電灯が明るくなった！")
-
-    elif item == "出口の鍵" and item in inventory:
-        if room == "入口":
-            print("\n扉が開いた！")
-            print("TRUE END：脱出成功！")
-            game_over = True
-        else:
-            print("出口の前で使う必要がある。")
-
-    else:
-        print("ここでは使えない。")
-
-
-def read_note():
-    global code_found
-
-    if "メモ" not in inventory:
-        print("メモを持っていない。")
-        return
-
-    print("""
-メモにはこう書かれている。
-
-「実験室の暗証番号は病院の建設年。
-1987年を忘れるな。」
-""")
-    code_found = True
-
-
-def puzzle():
-    global monster
-
-    if room != "実験室" or not code_found:
-        print("暗証番号を入力できない。")
-        return
-
-    answer = input("暗証番号 > ")
-
-    if answer == "87":
-        print("ロック解除！出口の鍵を発見した！")
-        if "出口の鍵" not in inventory:
-            inventory.append("出口の鍵")
-    else:
-        print("不正解！")
-        monster -= 2
-
-
-def monster_event():
-    global monster, game_over
-
-    if random.random() < 0.3:
-        monster -= 1
-        print("\n...遠くから足音が聞こえる。")
-
-    if monster <= 0:
-        print("\n！！！怪物が現れた！！！")
-        print("1. 逃げる")
-        print("2. 隠れる")
-
-        choice = input("> ")
-
-        if choice == "1" and random.random() < 0.65:
-            print("何とか逃げ切った！")
-            monster = 5
-        elif choice == "2" and random.random() < 0.7:
-            print("怪物は通り過ぎた...")
-            monster = 5
-        else:
-            print("怪物に捕まった...")
-            game_over = True
-
-
-def main():
-    global hp, battery, game_over
-
-    print("=" * 40)
-    print(TITLE)
-    print("=" * 40)
-
-    print("""
-午前3時。
-
-目を覚ますと、そこは廃病院だった。
-
-出口は閉ざされている。
-そして、暗闇の奥から何かが近づいてくる...
-""")
-
-    while not game_over:
-        status()
-
-        print("""
-1. 部屋を調べる
-2. アイテムを拾う
-3. 移動する
-4. メモを読む
-5. アイテムを使う
-6. 暗証番号を入力
-7. 待機する
-8. ゲーム終了
-""")
-
-        choice = input("行動 > ")
-
-        if choice == "1":
-            inspect()
-        elif choice == "2":
-            take()
-        elif choice == "3":
-            move()
-        elif choice == "4":
-            read_note()
-        elif choice == "5":
-            use_item()
-        elif choice == "6":
-            puzzle()
-        elif choice == "7":
-            print("息を潜めて待った...")
-        elif choice == "8":
-            print("ゲームを終了します。")
-            break
-        else:
-            print("正しい番号を入力してください。")
-            continue
-
-        if not game_over:
-            hp -= random.randint(0, 2)
-            battery -= 1
-
-            if hp <= 0:
-                print("正気を失った... GAME OVER")
-                game_over = True
-            elif battery <= 0:
-                print("懐中電灯の電池が切れた...")
-                monster -= 2
-
-            if not game_over:
-                monster_event()
-
-    print("\nゲーム終了。")
-
-
-if __name__ == "__main__":
-    main()
+個人制作
 
