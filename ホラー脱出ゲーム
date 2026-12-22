@@ -5,39 +5,553 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>午前3時の廃病院</title>
-<link rel="stylesheet" href="style.css">
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #080808;
+  color: #eee;
+  font-family: sans-serif;
+  min-height: 100vh;
+  padding: 20px;
+}
+
+.game {
+  max-width: 750px;
+  margin: 25px auto;
+  background: #151515;
+  border: 1px solid #522;
+  padding: 22px;
+  box-shadow: 0 0 35px #5005;
+}
+
+h1 {
+  text-align: center;
+  color: #d22;
+  text-shadow: 0 0 15px red;
+  letter-spacing: 3px;
+}
+
+.subtitle {
+  text-align: center;
+  color: #888;
+}
+
+.scene {
+  margin-top: 25px;
+  min-height: 180px;
+  padding: 22px;
+  background: linear-gradient(120deg,#202020,#090909);
+  border-left: 4px solid #a22;
+}
+
+.scene h2 { color: #d44; }
+
+.stats {
+  display: flex;
+  justify-content: space-around;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: #222;
+  padding: 15px;
+  margin-top: 15px;
+}
+
+.stat {
+  color: #ddd;
+  font-size: 14px;
+}
+
+.inventory, .message {
+  padding: 15px;
+  background: #202020;
+  border: 1px solid #333;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+
+.message {
+  min-height: 75px;
+  color: #f99;
+  line-height: 1.7;
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+button {
+  background: #451313;
+  border: 1px solid #a44;
+  color: white;
+  padding: 15px 8px;
+  font-size: 15px;
+  cursor: pointer;
+  transition: .2s;
+}
+
+button:hover {
+  background: #a21d1d;
+  box-shadow: 0 0 12px #f003;
+}
+
+button:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+
+.restart {
+  width: 100%;
+  margin-top: 12px;
+  background: #252525;
+}
+
+.footer {
+  text-align: center;
+  color: #666;
+  font-size: 12px;
+  margin-top: 25px;
+}
+
+#loading {
+  color: #f99;
+  text-align: center;
+  padding: 10px;
+}
+
+@media(max-width: 480px) {
+  .buttons { grid-template-columns: 1fr; }
+  .game { padding: 13px; }
+}
+</style>
 </head>
+
 <body>
+
 <main class="game">
-  <h1>午前3時の廃病院</h1>
-  <p class="subtitle">この病院から、脱出せよ。</p>
 
-  <div id="scene">
-    <h2 id="room">病院の入口</h2>
-    <p id="description">午前3時。あなたは廃病院で目を覚ました。</p>
-  </div>
+<h1>午前3時の廃病院</h1>
+<p class="subtitle">この病院から、脱出せよ。</p>
 
-  <div class="stats">
-    <span>体力：<b id="hp">100</b></span>
-    <span>電池：<b id="battery">50</b></span>
-    <span>怪物：<b id="danger">遠くにいる</b></span>
-  </div>
+<div id="loading">ゲームを準備しています...</div>
 
-  <div id="inventory">持ち物：なし</div>
-  <div id="messages">不気味な静けさが漂っている...</div>
+<section class="scene">
+  <h2 id="room">病院の入口</h2>
+  <p id="description">
+    午前3時。あなたは廃病院で目を覚ました。
+  </p>
+</section>
 
-  <div class="buttons">
-    <button onclick="inspect()">部屋を調べる</button>
-    <button onclick="take()">アイテムを拾う</button>
-    <button onclick="move()">移動する</button>
-    <button onclick="useItem()">アイテムを使う</button>
-    <button onclick="readNote()">メモを読む</button>
-    <button onclick="puzzle()">暗証番号</button>
-  </div>
+<div class="stats">
+  <div class="stat">❤️ 体力：<b id="hp">100</b></div>
+  <div class="stat">🔋 電池：<b id="battery">50</b></div>
+  <div class="stat">👁️ 危険度：<b id="danger">低</b></div>
+</div>
 
-  <button class="restart" onclick="location.reload()">最初からやり直す</button>
+<div class="inventory" id="inventory">🎒 持ち物：なし</div>
+<div class="message" id="message">不気味な静けさが漂っている...</div>
+
+<div class="buttons">
+  <button onclick="action('inspect')">🔍 部屋を調べる</button>
+  <button onclick="action('take')">📦 アイテムを拾う</button>
+  <button onclick="action('move')">🚪 移動する</button>
+  <button onclick="action('use')">🔑 アイテムを使う</button>
+  <button onclick="action('note')">📖 メモを読む</button>
+  <button onclick="action('puzzle')">🔐 暗証番号</button>
+  <button onclick="action('hide')">🫣 隠れる</button>
+  <button onclick="action('wait')">⏳ 待機する</button>
+</div>
+
+<button class="restart" onclick="location.reload()">
+  最初からやり直す
+</button>
+
+<div class="footer">
+  HORROR ESCAPE PROJECT / PYTHON + HTML + CSS + JS
+</div>
+
 </main>
-<script src="script.js"></script>
+
+<!-- Python本体 -->
+<script type="text/plain" id="python-code">
+import random
+import json
+
+rooms = {
+    "入口": {
+        "desc": "外への扉は閉ざされている。廊下から不気味な音がする。",
+        "exits": ["廊下"],
+        "items": []
+    },
+    "廊下": {
+        "desc": "蛍光灯が点滅している。壁には古いメモがある。",
+        "exits": ["入口", "病室", "ナース室", "地下階段"],
+        "items": ["メモ"]
+    },
+    "病室": {
+        "desc": "ベッドが並ぶ病室。床に何かが落ちている。",
+        "exits": ["廊下"],
+        "items": ["小さな鍵"]
+    },
+    "ナース室": {
+        "desc": "古いカルテと壊れた机。引き出しに鍵がある。",
+        "exits": ["廊下"],
+        "items": ["地下室の鍵", "電池"]
+    },
+    "地下階段": {
+        "desc": "地下へ続く階段。下から何かの声が聞こえる。",
+        "exits": ["廊下", "地下室"],
+        "items": []
+    },
+    "地下室": {
+        "desc": "冷たい地下室。奥に実験室がある。",
+        "exits": ["地下階段", "実験室"],
+        "items": ["金属片"]
+    },
+    "実験室": {
+        "desc": "人体実験の記録が残された恐ろしい部屋。",
+        "exits": ["地下室"],
+        "items": []
+    }
+}
+
+def reset():
+    global room, inventory, hp, battery, monster
+    global code_found, game_over, ending
+
+    room = "入口"
+    inventory = []
+    hp = 100
+    battery = 50
+    monster = 5
+    code_found = False
+    game_over = False
+    ending = ""
+
+def result(message):
+    return json.dumps({
+        "room": room,
+        "description": rooms[room]["desc"],
+        "inventory": inventory,
+        "hp": hp,
+        "battery": battery,
+        "danger": monster,
+        "message": message,
+        "game_over": game_over,
+        "ending": ending,
+        "exits": rooms[room]["exits"],
+        "items": rooms[room]["items"]
+    }, ensure_ascii=False)
+
+def finish(text):
+    global game_over, ending
+    game_over = True
+    ending = text
+
+def advance():
+    global hp, battery, monster
+
+    hp -= random.randint(0, 2)
+    battery -= 1
+
+    if random.random() < 0.25:
+        monster -= 1
+
+    if battery <= 0:
+        battery = 0
+
+    if hp <= 0:
+        finish("BAD END：病院の闇に飲み込まれた。")
+        return "あなたは正気を失った..."
+
+    if monster <= 0:
+        finish("BAD END：怪物に捕まった。")
+        return "怪物があなたの背後に立っている！"
+
+    return ""
+
+def inspect_room():
+    if game_over:
+        return result("ゲームは終了しています。")
+
+    items = rooms[room]["items"]
+    msg = rooms[room]["desc"]
+
+    if items:
+        msg += " 発見したアイテム：" + "、".join(items)
+
+    return result(msg)
+
+def take_item(item):
+    if game_over:
+        return result("ゲーム終了。")
+
+    if item not in rooms[room]["items"]:
+        return result("そのアイテムはここにない。")
+
+    rooms[room]["items"].remove(item)
+    inventory.append(item)
+
+    return result(item + "を入手した！")
+
+def move_room(destination):
+    global room, monster
+
+    if game_over:
+        return result("ゲーム終了。")
+
+    if destination not in rooms[room]["exits"]:
+        return result("そこには移動できない。")
+
+    if destination == "地下室" and "地下室の鍵" not in inventory:
+        return result("地下室には鍵がかかっている！")
+
+    room = destination
+    monster -= 1
+
+    msg = advance()
+
+    if not game_over and random.random() < 0.3:
+        msg += " 遠くから足音が聞こえる..."
+
+    return result(msg or destination + "へ移動した。")
+
+def use_item(item):
+    global battery
+
+    if game_over:
+        return result("ゲーム終了。")
+
+    if item not in inventory:
+        return result("そのアイテムを持っていない。")
+
+    if item == "電池":
+        battery = min(100, battery + 50)
+        inventory.remove(item)
+        return result("電池を交換した！")
+
+    if item == "出口の鍵":
+        if room == "入口":
+            finish("TRUE END：廃病院から脱出成功！！")
+            return result("扉が開いた！外の空気が流れ込んでくる。")
+        return result("出口の扉の前で使おう。")
+
+    if item == "小さな鍵":
+        return result("古い引き出しに使えそうな鍵だ。")
+
+    if item == "金属片":
+        return result("何かの部品のようだ。今は使えない。")
+
+    return result("ここでは使えない。")
+
+def read_note():
+    global code_found
+
+    if game_over:
+        return result("ゲーム終了。")
+
+    if "メモ" not in inventory:
+        return result("メモを持っていない。")
+
+    code_found = True
+    return result("メモ：「実験室の暗証番号は病院の建設年の下2桁。1987年...」")
+
+def solve(code):
+    if game_over:
+        return result("ゲーム終了。")
+
+    if room != "実験室" or not code_found:
+        return result("実験室でメモを読んでから入力しよう。")
+
+    if code == "87":
+        if "出口の鍵" not in inventory:
+            inventory.append("出口の鍵")
+        return result("ロック解除！出口の鍵を発見した！入口まで戻ろう。")
+
+    global monster
+    monster -= 2
+    msg = advance()
+
+    return result("暗証番号が違う！何かが近づいてくる..." + msg)
+
+def hide():
+    global monster
+
+    if game_over:
+        return result("ゲーム終了。")
+
+    if monster <= 2:
+        if random.random() < 0.7:
+            monster = 5
+            msg = "怪物はあなたに気づかず通り過ぎた..."
+        else:
+            finish("BAD END：隠れ場所を見つけられた。")
+            msg = "怪物に発見された！"
+    else:
+        msg = "物陰に隠れて息を潜めた..."
+
+    return result(msg)
+
+def wait_turn():
+    if game_over:
+        return result("ゲーム終了。")
+
+    msg = advance()
+    return result(msg or "あなたは息を潜めて待った...")
+    
+reset()
+</script>
+
+<!-- JavaScript本体 -->
+<script>
+let pyodide;
+let busy = false;
+
+async function startGame() {
+  try {
+    pyodide = await loadPyodide();
+
+    await pyodide.runPythonAsync(
+      document.getElementById("python-code").textContent
+    );
+
+    document.getElementById("loading").textContent =
+      "ゲーム開始！";
+
+    refresh(await callPython("inspect_room"));
+
+  } catch (error) {
+    document.getElementById("loading").textContent =
+      "読み込みエラー：" + error.message;
+  }
+}
+
+async function callPython(name, arg) {
+  let expression = name + "(";
+
+  if (arg !== undefined) {
+    expression += JSON.stringify(arg);
+  }
+
+  expression += ")";
+  const value = await pyodide.runPythonAsync(expression);
+  return JSON.parse(value);
+}
+
+function refresh(data) {
+  document.getElementById("room").textContent = data.room;
+  document.getElementById("description").textContent = data.description;
+  document.getElementById("hp").textContent = data.hp;
+  document.getElementById("battery").textContent = data.battery;
+
+  document.getElementById("danger").textContent =
+    data.danger <= 1 ? "極めて危険" :
+    data.danger <= 3 ? "接近中" : "低";
+
+  document.getElementById("inventory").textContent =
+    "🎒 持ち物：" + (data.inventory.join("、") || "なし");
+
+  document.getElementById("message").textContent =
+    data.message;
+
+  if (data.game_over) {
+    document.getElementById("scene").innerHTML =
+      "<h2>GAME OVER</h2><p>" + data.ending + "</p>";
+
+    document.querySelectorAll(".buttons button").forEach(
+      button => button.disabled = true
+    );
+  }
+}
+
+async function action(type) {
+  if (!pyodide || busy) return;
+
+  busy = true;
+
+  try {
+    let data;
+
+    if (type === "inspect") {
+      data = await callPython("inspect_room");
+    }
+
+    if (type === "take") {
+      const items = await callPython("inspect_room");
+      if (!items.items.length) {
+        data = items;
+        data.message = "拾えるものがない。";
+      } else {
+        const item = prompt(
+          "拾うアイテム：\n" + items.items.join("\n")
+        );
+        if (item === null) return;
+        data = await callPython("take_item", item);
+      }
+    }
+
+    if (type === "move") {
+      const state = await callPython("inspect_room");
+      const destination = prompt(
+        "移動先：\n" + state.exits.join("\n")
+      );
+      if (destination === null) return;
+      data = await callPython("move_room", destination);
+    }
+
+    if (type === "use") {
+      const state = await callPython("inspect_room");
+      if (!state.inventory.length) {
+        data = state;
+        data.message = "アイテムを持っていない。";
+      } else {
+        const item = prompt(
+          "使うアイテム：\n" + state.inventory.join("\n")
+        );
+        if (item === null) return;
+        data = await callPython("use_item", item);
+      }
+    }
+
+    if (type === "note") {
+      data = await callPython("read_note");
+    }
+
+    if (type === "puzzle") {
+      const code = prompt("暗証番号を入力してください");
+      if (code === null) return;
+      data = await callPython("solve", code);
+    }
+
+    if (type === "hide") {
+      data = await callPython("hide");
+    }
+
+    if (type === "wait") {
+      data = await callPython("wait_turn");
+    }
+
+    if (data) refresh(data);
+
+  } catch (error) {
+    document.getElementById("message").textContent =
+      "エラー：" + error.message;
+  } finally {
+    busy = false;
+  }
+}
+
+startGame();
+</script>
+
+<!-- Python実行エンジン -->
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+
 </body>
 </html>
 
